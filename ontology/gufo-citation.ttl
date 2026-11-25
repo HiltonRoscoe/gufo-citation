@@ -1,0 +1,69 @@
+@prefix cit:  <https://hiltonroscoe.com/ns/gufo/citation#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix dc:   <http://purl.org/dc/elements/1.1/> .
+@prefix dct:  <http://purl.org/dc/terms/> .
+@prefix vann: <http://purl.org/vocab/vann/> .
+
+# Shared citation-record vocabulary.
+# Properties only. Specification repositories keep the individuals.
+# A reasoned spine does not owl:imports this file.
+
+<https://hiltonroscoe.com/ns/gufo/citation#> a owl:Ontology ;
+    rdfs:label "gUFO citation vocabulary"@en ;
+    dc:title "gUFO citation vocabulary"@en ;
+    owl:versionInfo "0.1.0-SNAPSHOT" ;
+    dct:created "2026-11-25"^^xsd:date ;
+    vann:preferredNamespacePrefix "cit" ;
+    vann:preferredNamespaceUri "https://hiltonroscoe.com/ns/gufo/citation#"^^xsd:anyURI ;
+    rdfs:comment """
+        Vocabulary for a citation record shared by gUFO specification ontologies.
+        Three properties. No classes. No individuals.
+
+        A specification imports this ontology from the module that records citations.
+        A reasoned spine does not owl:imports this ontology.
+        The properties are bookkeeping. They are outside the domain T-box.
+        This is the same rule as the coverage vocabulary.
+
+        The record has one shape. A referenced publication carries citedEdition
+        and modeledBy. The ontology document that modeledBy names carries
+        modeledEdition. The two edition properties are different properties, so
+        the cited edition and the modeled edition can differ. One SPARQL pattern
+        matches every specification that uses these IRIs:
+
+            PREFIX cit: <https://hiltonroscoe.com/ns/gufo/citation#>
+            SELECT ?publication ?citedEdition ?ontology ?modeledEdition
+            WHERE {
+              ?publication cit:citedEdition ?citedEdition ;
+                           cit:modeledBy ?ontology .
+              ?ontology cit:modeledEdition ?modeledEdition .
+            }
+
+        The vocabulary stands on its own. It specializes no document, legal, or
+        bibliographic class. It declares no class of publications, no cites
+        property, and no alignment property.
+    """@en .
+
+dc:title a owl:AnnotationProperty .
+dct:created a owl:AnnotationProperty .
+vann:preferredNamespacePrefix a owl:AnnotationProperty .
+vann:preferredNamespaceUri a owl:AnnotationProperty .
+
+# ---------------------------------------------------------------------------
+# Citation record
+# ---------------------------------------------------------------------------
+
+cit:citedEdition a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "cited edition"@en ;
+    rdfs:comment "The edition a citing specification names for a referenced publication. One string, such as a year or a dated edition. No domain: the publication individual is declared in the specification ontology."@en ;
+    rdfs:range xsd:string .
+
+cit:modeledBy a owl:ObjectProperty ;
+    rdfs:label "modeled by"@en ;
+    rdfs:comment "Links a referenced publication to an ontology document that models a publication. The object is that ontology's IRI. The link imports nothing. It leaves citedEdition and modeledEdition as separate values. No domain and no range: the publication individual and the ontology IRI are declared in the specification ontology."@en .
+
+cit:modeledEdition a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "modeled edition"@en ;
+    rdfs:comment "The edition of a publication that an ontology document models. One string. This is the edition of that publication. It is separate from the version of the ontology, and it can differ from citedEdition on the publication that points here. No domain: the subject is the ontology document."@en ;
+    rdfs:range xsd:string .
