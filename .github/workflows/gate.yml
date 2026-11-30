@@ -2,7 +2,7 @@ name: gate
 on:
   pull_request:
   push:
-    branches: [master]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -18,7 +18,7 @@ jobs:
     secrets:
       gufo-token: ${{ secrets.GUFO_TOKEN }}
   notify:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: gate
     uses: HiltonRoscoe/gufo-ci/.github/workflows/notify.yml@v1
     secrets:
