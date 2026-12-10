@@ -1,0 +1,6 @@
+{
+  "title": "gufo-citation",
+  "modules": {
+    "gufo-citation": "gufo-citation.ttl"
+  }
+}
