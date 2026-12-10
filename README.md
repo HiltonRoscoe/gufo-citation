@@ -70,6 +70,14 @@ The citation-record module may import the specification spine. The spine does no
 
 Publication classes, a cites property, and `alignsWith` stay in the specification ontology and in gUFO-markup. This vocabulary declares none of them.
 
+## Event-B
+
+Read with `skills/eventb-spec-reading/SKILL.md`. This vocabulary stays in OWL. No Event-B context, machine, coverage registry, or Rodin save is added.
+
+The way in is a coverage leaf's `cov:clauseNumber`, then that clause in the edition under `references/`. This repository has no coverage leaf and no edition under `references/`. A missing leaf uses the closure fallback: collect the classes, in an ontology document under `ontology/`, whose `cov:clauseNumber` equals the clause. `ontology/gufo-citation.ttl` is the only such document. It declares `https://hiltonroscoe.com/ns/gufo/citation#` and imports nothing. It declares no class, so the fallback collects no class. The sentence is `recorded`, and the rationale lists that document IRI: `https://hiltonroscoe.com/ns/gufo/citation#`. The procedure stops there. It writes Camille for a Transition that has passed the conflict check, and no passage reaches that step. There is no machine. The OWL file is the whole formalization, and this repository generates no proof obligations.
+
+`cit:citedEdition`, `cit:modeledBy`, and `cit:modeledEdition` are the citation record in that file. A citation is not an import. The properties have no domain. Individuals that use them stay in the specification repository.
+
 ## Build
 
 Java 25. OWL API 5.1.20 and HermiT 1.4.5.519 are test dependencies. The jar has no runtime dependency.
