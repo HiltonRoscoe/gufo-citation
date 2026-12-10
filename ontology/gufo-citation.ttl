@@ -19,7 +19,7 @@
     vann:preferredNamespaceUri "https://hiltonroscoe.com/ns/gufo/citation#"^^xsd:anyURI ;
     rdfs:comment """
         Vocabulary for a citation record shared by gUFO specification ontologies.
-        Three properties. No classes. No individuals.
+        Properties only. No classes. No individuals.
 
         A specification imports this ontology from the module that records citations.
         A reasoned spine does not owl:imports this ontology.
@@ -39,6 +39,13 @@
                            cit:modeledBy ?ontology .
               ?ontology cit:modeledEdition ?modeledEdition .
             }
+
+        A publication may also point at one or more source copies. The identity
+        of a copy is the SHA-256 of its raw bytes. A cache path names the file
+        inside a checkout. A canonical URL is recorded only when that URL serves
+        those bytes. Clause locators are annotations a viewer evaluates against
+        the one evaluation copy. They are not individuals, and this vocabulary
+        does not import a pointer ontology.
 
         The vocabulary stands on its own. It specializes no document, legal, or
         bibliographic class. It declares no class of publications, no cites
@@ -67,3 +74,49 @@ cit:modeledEdition a owl:DatatypeProperty , owl:FunctionalProperty ;
     rdfs:label "modeled edition"@en ;
     rdfs:comment "The edition of a publication that an ontology document models. One string. This is the edition of that publication. It is separate from the version of the ontology, and it can differ from citedEdition on the publication that points here. No domain: the subject is the ontology document."@en ;
     rdfs:range xsd:string .
+
+# ---------------------------------------------------------------------------
+# Source copy
+# ---------------------------------------------------------------------------
+
+cit:hasSource a owl:ObjectProperty ;
+    rdfs:label "has source"@en ;
+    rdfs:comment "Links a publication to one source copy of its text. XML and HTML are two copies, so the property is not functional. No domain and no range: the publication and the copy are individuals in the specification ontology."@en .
+
+cit:sourceDigest a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "source digest"@en ;
+    rdfs:comment "SHA-256 of the cache file's raw bytes, written as sha256: and 64 lowercase hexadecimal digits. The hash does not normalize newlines. No domain."@en ;
+    rdfs:range xsd:string .
+
+cit:cachePath a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "cache path"@en ;
+    rdfs:comment "Repository-relative path of the cache file, with forward slashes and no .. segment. Meaningful only in a checkout that has the file. No domain."@en ;
+    rdfs:range xsd:string .
+
+cit:canonicalUrl a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "canonical URL"@en ;
+    rdfs:comment "A URL that serves the same bytes as sourceDigest. Omitted unless a retrieval of that URL returns those bytes. An undated latest-version URL and a catalogue page are not this value. No domain."@en ;
+    rdfs:range xsd:anyURI .
+
+cit:mediaType a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "media type"@en ;
+    rdfs:comment "Media type of the cache file: application/xml, application/xhtml+xml, text/html, text/plain, or application/pdf. No domain."@en ;
+    rdfs:range xsd:string .
+
+cit:evaluationCopy a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "evaluation copy"@en ;
+    rdfs:comment "True on the one source copy of a publication whose tree locators are evaluated. At most one copy of a publication is true. No domain."@en ;
+    rdfs:range xsd:boolean .
+
+cit:xpathContext a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "XPath context"@en ;
+    rdfs:comment "prefix=iri pairs, separated by whitespace, used to resolve prefixes in a locator xpath() expression on this copy. No value means the expression uses no prefixes. No domain."@en ;
+    rdfs:range xsd:string .
+
+cit:locator a owl:AnnotationProperty ;
+    rdfs:label "locator"@en ;
+    rdfs:comment "One locator string on a clause individual. element(ncname) is an XPointer element() identifier, resolved against xml:id and then a no-namespace id, without loading a DTD. xpath(...) is an XPath 1.0 expression that returns one element; the expression is the text between the parentheses. Legal only when the evaluation copy is application/xml or application/xhtml+xml."@en .
+
+cit:locatedIn a owl:AnnotationProperty ;
+    rdfs:label "located in"@en ;
+    rdfs:comment "The source-copy individual, with evaluationCopy true, against which locator is evaluated."@en .

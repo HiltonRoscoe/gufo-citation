@@ -18,6 +18,8 @@ import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -73,18 +75,38 @@ class CitationVocabularyTest {
         }
 
         assertEquals(Set.of(), locals(ontology.getClassesInSignature()));
-        assertEquals(Set.of(), locals(ontology.getAnnotationPropertiesInSignature()));
-        assertEquals(Set.of("modeledBy"), locals(ontology.getObjectPropertiesInSignature()));
-        assertEquals(Set.of("citedEdition", "modeledEdition"),
+        assertEquals(Set.of("locatedIn", "locator"),
+                locals(ontology.getAnnotationPropertiesInSignature()));
+        assertEquals(Set.of("hasSource", "modeledBy"),
+                locals(ontology.getObjectPropertiesInSignature()));
+        assertEquals(Set.of(
+                        "cachePath",
+                        "canonicalUrl",
+                        "citedEdition",
+                        "evaluationCopy",
+                        "mediaType",
+                        "modeledEdition",
+                        "sourceDigest",
+                        "xpathContext"),
                 locals(ontology.getDataPropertiesInSignature()));
 
         var dataFactory = ontology.getOWLOntologyManager().getOWLDataFactory();
         OWLDatatype string = dataFactory.getStringOWLDatatype();
-        for (String local : Set.of("citedEdition", "modeledEdition")) {
+        OWLDatatype anyUri = dataFactory.getOWLDatatype(IRI.create("http://www.w3.org/2001/XMLSchema#anyURI"));
+        OWLDatatype bool = dataFactory.getBooleanOWLDatatype();
+        var ranges = new LinkedHashMap<String, OWLDatatype>();
+        for (String local : List.of(
+                "citedEdition", "modeledEdition", "sourceDigest", "cachePath", "mediaType", "xpathContext")) {
+            ranges.put(local, string);
+        }
+        ranges.put("canonicalUrl", anyUri);
+        ranges.put("evaluationCopy", bool);
+        for (var entry : ranges.entrySet()) {
+            String local = entry.getKey();
             OWLDataProperty property = dataFactory.getOWLDataProperty(IRI.create(NS + local));
             assertTrue(ontology.getDataPropertyDomainAxioms(property).isEmpty(), local);
             assertTrue(ontology.getDataPropertyRangeAxioms(property).stream()
-                    .anyMatch(axiom -> axiom.getRange().equals(string)), local);
+                    .anyMatch(axiom -> axiom.getRange().equals(entry.getValue())), local);
             assertTrue(ontology.getFunctionalDataPropertyAxioms(property).stream()
                     .anyMatch(axiom -> axiom.getProperty().equals(property)), local);
         }
@@ -93,6 +115,10 @@ class CitationVocabularyTest {
         assertTrue(ontology.getObjectPropertyDomainAxioms(modeledBy).isEmpty());
         assertTrue(ontology.getObjectPropertyRangeAxioms(modeledBy).isEmpty());
         assertTrue(ontology.getFunctionalObjectPropertyAxioms(modeledBy).isEmpty());
+        OWLObjectProperty hasSource = dataFactory.getOWLObjectProperty(IRI.create(NS + "hasSource"));
+        assertTrue(ontology.getObjectPropertyDomainAxioms(hasSource).isEmpty());
+        assertTrue(ontology.getObjectPropertyRangeAxioms(hasSource).isEmpty());
+        assertTrue(ontology.getFunctionalObjectPropertyAxioms(hasSource).isEmpty());
         String ontologyComment = ontology.getAnnotations().stream()
                 .filter(annotation -> annotation.getProperty().isComment())
                 .map(annotation -> annotation.getValue().asLiteral().orElseThrow().getLiteral())
@@ -113,6 +139,29 @@ class CitationVocabularyTest {
             assertEquals(Set.of(sample.ontologyDoc()),
                     reasoner.getObjectPropertyValues(sample.publication(), sample.modeledBy()).getFlattened());
             assertEquals(Set.of("1997"), strings(reasoner, sample.modeledEdition(), sample.ontologyDoc()));
+        } finally {
+            reasoner.dispose();
+        }
+    }
+
+    @Test
+    void twoSourceCopiesOnOnePublicationStayConsistent() throws Exception {
+        OWLOntology ontology = load(SOURCE);
+        OWLOntologyManager manager = ontology.getOWLOntologyManager();
+        var dataFactory = manager.getOWLDataFactory();
+        OWLNamedIndividual publication =
+                dataFactory.getOWLNamedIndividual(IRI.create("https://example.test/publication"));
+        OWLNamedIndividual xml = dataFactory.getOWLNamedIndividual(IRI.create("https://example.test/xml"));
+        OWLNamedIndividual html = dataFactory.getOWLNamedIndividual(IRI.create("https://example.test/html"));
+        OWLObjectProperty hasSource = dataFactory.getOWLObjectProperty(IRI.create(NS + "hasSource"));
+        manager.addAxiom(ontology, dataFactory.getOWLObjectPropertyAssertionAxiom(hasSource, publication, xml));
+        manager.addAxiom(ontology, dataFactory.getOWLObjectPropertyAssertionAxiom(hasSource, publication, html));
+
+        OWLReasoner reasoner = new ReasonerFactory().createReasoner(ontology);
+        try {
+            assertTrue(reasoner.isConsistent());
+            assertEquals(Set.of(xml, html),
+                    reasoner.getObjectPropertyValues(publication, hasSource).getFlattened());
         } finally {
             reasoner.dispose();
         }
