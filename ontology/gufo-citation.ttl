@@ -19,7 +19,7 @@
     vann:preferredNamespaceUri "https://hiltonroscoe.com/ns/gufo/citation#"^^xsd:anyURI ;
     rdfs:comment """
         Vocabulary for a citation record shared by gUFO specification ontologies.
-        Three properties. No classes. No individuals.
+        Properties only. No classes. No individuals.
 
         A specification imports this ontology from the module that records citations.
         A reasoned spine does not owl:imports this ontology.
@@ -39,6 +39,18 @@
                            cit:modeledBy ?ontology .
               ?ontology cit:modeledEdition ?modeledEdition .
             }
+
+        modeledBy still points at an ontology IRI, not at a source file.
+        A publication may also name source copies with hasSource. Each copy
+        carries one digest of its raw bytes, one cache path, one media type,
+        and one evaluationCopy flag. canonicalUrl is present only when that
+        URL serves those bytes. The copy needs no class. xpathContext, when
+        the evaluation copy uses prefixed XPath, is one string on that copy.
+
+        locator and locatedIn are annotation properties on a clause individual.
+        A clause manifest may declare those two locally at these IRIs. It does
+        not have to import this ontology. The locator is a string. This
+        vocabulary does not import an XPointer ontology.
 
         The vocabulary stands on its own. It specializes no document, legal, or
         bibliographic class. It declares no class of publications, no cites
@@ -67,3 +79,56 @@ cit:modeledEdition a owl:DatatypeProperty , owl:FunctionalProperty ;
     rdfs:label "modeled edition"@en ;
     rdfs:comment "The edition of a publication that an ontology document models. One string. This is the edition of that publication. It is separate from the version of the ontology, and it can differ from citedEdition on the publication that points here. No domain: the subject is the ontology document."@en ;
     rdfs:range xsd:string .
+
+# ---------------------------------------------------------------------------
+# Source copy
+# The individual lives in the citation-record module and needs no class.
+# ---------------------------------------------------------------------------
+
+cit:hasSource a owl:ObjectProperty ;
+    rdfs:label "has source"@en ;
+    rdfs:comment "Links a publication individual to one source-copy individual. Not functional: one publication may have several copies, such as an XML file and an HTML file. The copy needs no class. No domain and no range: both individuals are declared in the citation-record module."@en .
+
+cit:sourceDigest a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "source digest"@en ;
+    rdfs:comment "The SHA-256 of the source copy's raw bytes. One string: sha256: and 64 lowercase hexadecimal digits. Hash the file bytes. Do not normalize newlines. No domain: the subject is the source-copy individual."@en ;
+    rdfs:range xsd:string .
+
+cit:cachePath a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "cache path"@en ;
+    rdfs:comment "The repository-relative path of the source copy. One string, forward slashes, no .. segment. An example is references/REC-xml-20081126.xml. The path names a file inside a checkout. No domain: the subject is the source-copy individual."@en ;
+    rdfs:range xsd:string .
+
+cit:canonicalUrl a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "canonical URL"@en ;
+    rdfs:comment "A URL that serves the hashed bytes of this source copy. One IRI. Omit the property unless a GET of that URL returns those bytes. A dated W3C technical-report URL qualifies. An undated latest-version URL does not. An ISO catalogue page does not. No domain: the subject is the source-copy individual."@en ;
+    rdfs:range xsd:anyURI .
+
+cit:mediaType a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "media type"@en ;
+    rdfs:comment "The media type of the source-copy bytes. One string. The closed set is application/xml, application/xhtml+xml, text/html, text/plain, and application/pdf. No domain: the subject is the source-copy individual."@en ;
+    rdfs:range xsd:string .
+
+cit:evaluationCopy a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "evaluation copy"@en ;
+    rdfs:comment "True on the one source copy whose tree locators are evaluated, and false on the others. One boolean. A locator is legal only when this copy's media type is application/xml or application/xhtml+xml. HTML that is not well-formed XML is not an evaluation copy. No domain: the subject is the source-copy individual."@en ;
+    rdfs:range xsd:boolean .
+
+cit:xpathContext a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "XPath context"@en ;
+    rdfs:comment "Prefix bindings for an xpath() locator, written on the evaluation copy. One string of prefix=iri pairs separated by whitespace. Absent means the locator uses no prefixes. No domain: the subject is the evaluation copy."@en ;
+    rdfs:range xsd:string .
+
+# ---------------------------------------------------------------------------
+# Clause locator
+# Annotation properties. A clause manifest may declare these two locally
+# at these IRIs and does not have to import this ontology.
+# ---------------------------------------------------------------------------
+
+cit:locator a owl:AnnotationProperty ;
+    rdfs:label "locator"@en ;
+    rdfs:comment "One string on a clause individual. The two forms are element(ncname) and xpath(expression). element() is an ID pointer: resolve the NCName against xml:id, then against a no-namespace id attribute, and do not load a DTD. xpath() is one XPath 1.0 expression, the text between the parentheses, used only when the section has no id. It returns exactly one element. Prefixes come from xpathContext on the evaluation copy. Plain text and PDF have no locator. The value is a string, not an XPointer individual. An annotation property only."@en .
+
+cit:locatedIn a owl:AnnotationProperty ;
+    rdfs:label "located in"@en ;
+    rdfs:comment "One IRI on a clause individual: the source-copy individual whose evaluationCopy is true. An annotation property only."@en .
