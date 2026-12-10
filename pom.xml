@@ -11,9 +11,10 @@
     <name>gUFO citation vocabulary</name>
     <description>
         Properties for a citation record shared by gUFO specification ontologies:
-        the cited edition, the ontology document that models a publication, and
-        the modeled edition. No classes and no individuals. A reasoned spine
-        does not import this ontology.
+        the cited edition, the ontology document that models a publication, the
+        modeled edition, a publication's source copies, and a clause locator.
+        No classes and no individuals. A reasoned spine does not import this
+        ontology. The released ontology text is CC BY 4.0.
     </description>
 
     <properties>

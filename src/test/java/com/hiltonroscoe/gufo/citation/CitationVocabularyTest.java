@@ -73,26 +73,48 @@ class CitationVocabularyTest {
         }
 
         assertEquals(Set.of(), locals(ontology.getClassesInSignature()));
-        assertEquals(Set.of(), locals(ontology.getAnnotationPropertiesInSignature()));
-        assertEquals(Set.of("modeledBy"), locals(ontology.getObjectPropertiesInSignature()));
-        assertEquals(Set.of("citedEdition", "modeledEdition"),
+        assertEquals(Set.of("locatedIn", "locator"),
+                locals(ontology.getAnnotationPropertiesInSignature()));
+        assertEquals(Set.of("hasSource", "modeledBy"),
+                locals(ontology.getObjectPropertiesInSignature()));
+        assertEquals(Set.of(
+                        "cachePath",
+                        "canonicalUrl",
+                        "citedEdition",
+                        "evaluationCopy",
+                        "mediaType",
+                        "modeledEdition",
+                        "sourceDigest",
+                        "xpathContext"),
                 locals(ontology.getDataPropertiesInSignature()));
 
         var dataFactory = ontology.getOWLOntologyManager().getOWLDataFactory();
         OWLDatatype string = dataFactory.getStringOWLDatatype();
-        for (String local : Set.of("citedEdition", "modeledEdition")) {
-            OWLDataProperty property = dataFactory.getOWLDataProperty(IRI.create(NS + local));
-            assertTrue(ontology.getDataPropertyDomainAxioms(property).isEmpty(), local);
-            assertTrue(ontology.getDataPropertyRangeAxioms(property).stream()
-                    .anyMatch(axiom -> axiom.getRange().equals(string)), local);
-            assertTrue(ontology.getFunctionalDataPropertyAxioms(property).stream()
-                    .anyMatch(axiom -> axiom.getProperty().equals(property)), local);
+        OWLDatatype anyUri = dataFactory.getOWLDatatype(
+                IRI.create("http://www.w3.org/2001/XMLSchema#anyURI"));
+        OWLDatatype bool = dataFactory.getBooleanOWLDatatype();
+        for (String local : Set.of(
+                "citedEdition", "modeledEdition", "sourceDigest", "cachePath", "mediaType", "xpathContext")) {
+            assertFunctionalData(ontology, local, string);
         }
+        assertFunctionalData(ontology, "canonicalUrl", anyUri);
+        assertFunctionalData(ontology, "evaluationCopy", bool);
 
         OWLObjectProperty modeledBy = dataFactory.getOWLObjectProperty(IRI.create(NS + "modeledBy"));
         assertTrue(ontology.getObjectPropertyDomainAxioms(modeledBy).isEmpty());
         assertTrue(ontology.getObjectPropertyRangeAxioms(modeledBy).isEmpty());
         assertTrue(ontology.getFunctionalObjectPropertyAxioms(modeledBy).isEmpty());
+
+        OWLObjectProperty hasSource = dataFactory.getOWLObjectProperty(IRI.create(NS + "hasSource"));
+        assertTrue(ontology.getObjectPropertyDomainAxioms(hasSource).isEmpty());
+        assertTrue(ontology.getObjectPropertyRangeAxioms(hasSource).isEmpty());
+        assertTrue(ontology.getFunctionalObjectPropertyAxioms(hasSource).isEmpty());
+        assertTrue(comment(ontology, hasSource.getIRI()).contains("Not functional"));
+        assertTrue(comment(ontology, IRI.create(NS + "sourceDigest")).contains("sha256:"));
+        assertTrue(comment(ontology, IRI.create(NS + "sourceDigest")).contains("Do not normalize newlines."));
+        assertTrue(comment(ontology, IRI.create(NS + "locator")).contains("element(ncname)"));
+        assertTrue(comment(ontology, IRI.create(NS + "locator")).contains("xpath(expression)"));
+        assertTrue(comment(ontology, IRI.create(NS + "locatedIn")).contains("evaluationCopy"));
         String ontologyComment = ontology.getAnnotations().stream()
                 .filter(annotation -> annotation.getProperty().isComment())
                 .map(annotation -> annotation.getValue().asLiteral().orElseThrow().getLiteral())
@@ -130,6 +152,80 @@ class CitationVocabularyTest {
                 citedEdition, publication, "1992"));
         manager.addAxiom(ontology, dataFactory.getOWLDataPropertyAssertionAxiom(
                 citedEdition, publication, "1997"));
+
+        OWLReasoner reasoner = new ReasonerFactory().createReasoner(ontology);
+        try {
+            assertFalse(reasoner.isConsistent());
+        } finally {
+            reasoner.dispose();
+        }
+    }
+
+    @Test
+    void twoSourceCopiesOnOnePublicationAreConsistent() throws Exception {
+        OWLOntology ontology = load(SOURCE);
+        OWLOntologyManager manager = ontology.getOWLOntologyManager();
+        var dataFactory = manager.getOWLDataFactory();
+        OWLNamedIndividual publication =
+                dataFactory.getOWLNamedIndividual(IRI.create("https://example.test/publication"));
+        OWLNamedIndividual xml =
+                dataFactory.getOWLNamedIndividual(IRI.create("https://example.test/rec-xml"));
+        OWLNamedIndividual html =
+                dataFactory.getOWLNamedIndividual(IRI.create("https://example.test/rec-html"));
+        OWLObjectProperty hasSource = dataFactory.getOWLObjectProperty(IRI.create(NS + "hasSource"));
+        manager.addAxiom(ontology, dataFactory.getOWLObjectPropertyAssertionAxiom(
+                hasSource, publication, xml));
+        manager.addAxiom(ontology, dataFactory.getOWLObjectPropertyAssertionAxiom(
+                hasSource, publication, html));
+
+        OWLReasoner reasoner = new ReasonerFactory().createReasoner(ontology);
+        try {
+            assertTrue(reasoner.isConsistent());
+            assertEquals(Set.of(xml, html),
+                    reasoner.getObjectPropertyValues(publication, hasSource).getFlattened());
+        } finally {
+            reasoner.dispose();
+        }
+    }
+
+    @Test
+    void twoSourceDigestsOnOneCopyAreInconsistent() throws Exception {
+        OWLOntology ontology = load(SOURCE);
+        OWLOntologyManager manager = ontology.getOWLOntologyManager();
+        var dataFactory = manager.getOWLDataFactory();
+        OWLNamedIndividual copy =
+                dataFactory.getOWLNamedIndividual(IRI.create("https://example.test/rec-xml"));
+        OWLDataProperty sourceDigest = dataFactory.getOWLDataProperty(IRI.create(NS + "sourceDigest"));
+        manager.addAxiom(ontology, dataFactory.getOWLDataPropertyAssertionAxiom(
+                sourceDigest,
+                copy,
+                "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+        manager.addAxiom(ontology, dataFactory.getOWLDataPropertyAssertionAxiom(
+                sourceDigest,
+                copy,
+                "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
+
+        OWLReasoner reasoner = new ReasonerFactory().createReasoner(ontology);
+        try {
+            assertFalse(reasoner.isConsistent());
+        } finally {
+            reasoner.dispose();
+        }
+    }
+
+    @Test
+    void twoEvaluationFlagsOnOneCopyAreInconsistent() throws Exception {
+        OWLOntology ontology = load(SOURCE);
+        OWLOntologyManager manager = ontology.getOWLOntologyManager();
+        var dataFactory = manager.getOWLDataFactory();
+        OWLNamedIndividual copy =
+                dataFactory.getOWLNamedIndividual(IRI.create("https://example.test/rec-xml"));
+        OWLDataProperty evaluationCopy =
+                dataFactory.getOWLDataProperty(IRI.create(NS + "evaluationCopy"));
+        manager.addAxiom(ontology, dataFactory.getOWLDataPropertyAssertionAxiom(
+                evaluationCopy, copy, dataFactory.getOWLLiteral(true)));
+        manager.addAxiom(ontology, dataFactory.getOWLDataPropertyAssertionAxiom(
+                evaluationCopy, copy, dataFactory.getOWLLiteral(false)));
 
         OWLReasoner reasoner = new ReasonerFactory().createReasoner(ontology);
         try {
@@ -195,6 +291,17 @@ class CitationVocabularyTest {
 
     private static OWLOntology load(Path path) throws Exception {
         return OWLManager.createOWLOntologyManager().loadOntologyFromOntologyDocument(path.toFile());
+    }
+
+    private static void assertFunctionalData(OWLOntology ontology, String local, OWLDatatype range) {
+        var dataFactory = ontology.getOWLOntologyManager().getOWLDataFactory();
+        OWLDataProperty property = dataFactory.getOWLDataProperty(IRI.create(NS + local));
+        assertTrue(ontology.getDataPropertyDomainAxioms(property).isEmpty(), local);
+        assertEquals(1, ontology.getDataPropertyRangeAxioms(property).size(), local);
+        assertTrue(ontology.getDataPropertyRangeAxioms(property).stream()
+                .anyMatch(axiom -> axiom.getRange().equals(range)), local);
+        assertTrue(ontology.getFunctionalDataPropertyAxioms(property).stream()
+                .anyMatch(axiom -> axiom.getProperty().equals(property)), local);
     }
 
     private static Set<String> locals(Set<? extends OWLEntity> entities) {
